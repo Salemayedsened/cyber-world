@@ -1,0 +1,6 @@
+{
+  "name": "Neon Drift Vanguard",
+  "description": "A fast-paced 2D cyberpunk action-platformer and arena survival game with double-jumping, i-frame dashing, shockwave blasts, and escalating enemy waves.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
