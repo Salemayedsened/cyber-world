@@ -1,238 +1,218 @@
-export type GameState =
-  | 'TITLE_MENU'
+export type GameScreenState =
+  | 'TITLE'
   | 'PLAYING'
   | 'PAUSED'
-  | 'WAVE_CLEAR'
-  | 'GAME_OVER';
+  | 'WORKSHOP'
+  | 'GAME_OVER'
+  | 'VICTORY';
 
-export type EnemyKind = 'drone' | 'turret' | 'boss';
+export type ZoneId = 'kitchen' | 'garage' | 'garden' | 'underground';
 
-export type EnemyAIState =
-  | 'spawning'
-  | 'seek'
-  | 'telegraph'
-  | 'attack'
-  | 'recover';
+export type RobotChassisId = 'bolt' | 'aegis' | 'volt';
 
-export type PickupKind = 'health' | 'shield';
+export type WeaponId = 'blaster' | 'scatter' | 'railgun';
 
-export interface Vec2 {
-  x: number;
-  y: number;
+export type EnemyKind =
+  | 'roach'
+  | 'turret'
+  | 'crusher'
+  | 'boss_kitchen'
+  | 'boss_garage'
+  | 'boss_garden'
+  | 'boss_underground';
+
+export type ResourceKind = 'scrap' | 'battery' | 'tech';
+
+export interface UpgradeLevels {
+  chassis: number; // 0..4
+  thrusters: number; // 0..4
+  amplifier: number; // 0..4
+  magnet: number; // 0..4
+  empNova: number; // 0..3 (0 = locked, 1+ = unlocked & stronger)
 }
 
-export interface Platform {
-  id: string;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  oneWay: boolean;
-  accent?: string;
+export interface Resources {
+  scrap: number;
+  battery: number;
+  tech: number;
 }
 
-export interface Player {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  vx: number;
-  vy: number;
-  facing: 1 | -1;
-  aimAngle: number;
-  onGround: boolean;
-  coyoteTimer: number;
-  jumpBufferTimer: number;
-  jumpsRemaining: number;
-  maxJumps: number;
-  dropThroughTimer: number;
-
-  // Combat & vitality
-  hp: number;
-  maxHp: number;
-  shield: number;
-  maxShield: number;
-
-  // Abilities & cooldowns
-  dashTimer: number;
-  dashCooldown: number;
-  dashMaxCooldown: number;
-  dashDirX: number;
-  dashDirY: number;
-
-  invulnTimer: number;
-  hurtFlashTimer: number;
-
-  fireCooldown: number;
-  shockwaveCooldown: number;
-  shockwaveMaxCooldown: number;
-  shockwaveChargeVisual: number;
-
-  // Animation helpers
-  runCycle: number;
-  squashX: number;
-  squashY: number;
-  scarfNodes: Vec2[];
-}
-
-export interface Enemy {
-  id: number;
-  kind: EnemyKind;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  vx: number;
-  vy: number;
-  hp: number;
-  maxHp: number;
-  facing: 1 | -1;
-  aiState: EnemyAIState;
-  stateTimer: number;
-  stateDuration: number;
-  spawnTimer: number;
-  hitFlashTimer: number;
-  targetX: number;
-  targetY: number;
-  aimAngle: number;
-  attackPattern: number;
-  bobPhase: number;
-  scoreValue: number;
-  anchorPlatformId?: string;
-}
-
-export interface Projectile {
-  id: number;
-  owner: 'player' | 'enemy';
-  x: number;
-  y: number;
-  prevX: number;
-  prevY: number;
-  vx: number;
-  vy: number;
-  radius: number;
-  damage: number;
-  life: number;
-  maxLife: number;
-  color: string;
-  pierce?: number;
-}
-
-export interface Pickup {
-  id: number;
-  kind: PickupKind;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  radius: number;
-  life: number;
-  bobPhase: number;
-}
-
-export interface Particle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  size: number;
-  color: string;
-  alpha: number;
-  life: number;
-  maxLife: number;
-  gravity: number;
-  drag: number;
-  glow?: boolean;
-}
-
-export interface ShockwaveRing {
-  x: number;
-  y: number;
-  radius: number;
-  maxRadius: number;
-  alpha: number;
-  color: string;
-  lineWidth: number;
-}
-
-export interface Afterimage {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  facing: 1 | -1;
-  alpha: number;
-  color: string;
-}
-
-export interface FloatingText {
-  x: number;
-  y: number;
-  vy: number;
-  text: string;
-  color: string;
-  life: number;
-  maxLife: number;
-  scale: number;
-}
-
-export interface InputState {
-  left: boolean;
-  right: boolean;
-  up: boolean;
-  down: boolean;
-  jumpPressed: boolean;
-  jumpHeld: boolean;
-  dashPressed: boolean;
-  shootHeld: boolean;
-  shootPressed: boolean;
-  shockwavePressed: boolean;
-  mouseActive: boolean;
-  mouseWorldX: number;
-  mouseWorldY: number;
-}
-
-export interface StageTheme {
-  id: number;
+export interface RobotChassisSpec {
+  id: RobotChassisId;
   name: string;
-  skyTop: string;
-  skyBottom: string;
-  farCityColor: string;
-  midCityColor: string;
-  accentColor: string;
-  secondaryAccent: string;
-  gridColor: string;
-  platforms: Platform[];
+  role: string;
+  description: string;
+  accentHex: string;
+  baseHp: number;
+  baseSpeed: number;
+  damageMult: number;
+  cost: Resources;
 }
 
-export interface WaveEntry {
-  kind: EnemyKind;
-  delay: number;
+export interface WeaponSpec {
+  id: WeaponId;
+  name: string;
+  description: string;
+  damage: number;
+  fireRate: number;
+  projectileSpeed: number;
+  pellets: number;
+  spread: number;
+  color: string;
+  cost: Resources;
+}
+
+export interface MissionDef {
+  id: string;
+  title: string;
+  description: string;
+  zone: ZoneId;
+  reward: Resources;
+}
+
+export interface ZoneInfo {
+  id: ZoneId;
+  name: string;
+  subtitle: string;
+  spawnPos: [number, number, number];
 }
 
 export interface HudSnapshot {
   hp: number;
   maxHp: number;
-  shield: number;
-  maxShield: number;
+  energy: number;
+  maxEnergy: number;
   dashCooldown: number;
   dashMaxCooldown: number;
-  shockwaveCooldown: number;
-  shockwaveMaxCooldown: number;
-  score: number;
-  highScore: number;
-  combo: number;
-  comboTimer: number;
-  comboMaxTimer: number;
-  multiplier: number;
-  wave: number;
-  sectorName: string;
-  enemiesRemaining: number;
-  bossName: string | null;
-  bossHp: number;
-  bossMaxHp: number;
-  waveKills: number;
-  totalKills: number;
-  waveDamageTaken: number;
-  isBossWave: boolean;
+  empCooldown: number;
+  empMaxCooldown: number;
+  empUnlocked: boolean;
+  zone: ZoneId;
+  zoneName: string;
+  unlockedZones: ZoneId[];
+  resources: Resources;
+  activeChassis: RobotChassisId;
+  unlockedChassis: RobotChassisId[];
+  activeWeapon: WeaponId;
+  unlockedWeapons: WeaponId[];
+  upgrades: UpgradeLevels;
+  missionIndex: number;
+  missionTitle: string;
+  missionDescription: string;
+  missionProgressText: string;
+  defeatedBosses: EnemyKind[];
+  secretsFound: string[];
+  totalSecrets: number;
+  enemiesDefeated: number;
+  bossBar: {
+    name: string;
+    hp: number;
+    maxHp: number;
+    zone: ZoneId;
+  } | null;
+  interactPrompt: string | null;
+  bannerMessage: string | null;
+  pointerLocked: boolean;
 }
+
+export const CHASSIS_SPECS: Record<RobotChassisId, RobotChassisSpec> = {
+  bolt: {
+    id: 'bolt',
+    name: 'MK-I Bolt',
+    role: 'Agile Scout',
+    description: 'Balanced frame built for climbing counters and agile dodging.',
+    accentHex: '#22d3ee',
+    baseHp: 100,
+    baseSpeed: 10.5,
+    damageMult: 1.0,
+    cost: { scrap: 0, battery: 0, tech: 0 },
+  },
+  aegis: {
+    id: 'aegis',
+    name: 'MK-II Aegis',
+    role: 'Armored Heavy',
+    description: 'Reinforced plating (+50 base HP) and +15% weapon output.',
+    accentHex: '#f59e0b',
+    baseHp: 150,
+    baseSpeed: 9.6,
+    damageMult: 1.15,
+    cost: { scrap: 18, battery: 8, tech: 3 },
+  },
+  volt: {
+    id: 'volt',
+    name: 'MK-III Volt',
+    role: 'Hyper Striker',
+    description: 'Lightweight carbon frame (+22% speed) and +25% weapon output.',
+    accentHex: '#34d399',
+    baseHp: 115,
+    baseSpeed: 12.8,
+    damageMult: 1.25,
+    cost: { scrap: 22, battery: 10, tech: 5 },
+  },
+};
+
+export const WEAPON_SPECS: Record<WeaponId, WeaponSpec> = {
+  blaster: {
+    id: 'blaster',
+    name: 'Pulse Blaster',
+    description: 'Reliable rapid-fire micro plasma bolts.',
+    damage: 18,
+    fireRate: 0.16,
+    projectileSpeed: 42,
+    pellets: 1,
+    spread: 0.02,
+    color: '#22d3ee',
+    cost: { scrap: 0, battery: 0, tech: 0 },
+  },
+  scatter: {
+    id: 'scatter',
+    name: 'Scatter Cannon',
+    description: 'Fires 4 plasma shards in a wide close-quarters burst.',
+    damage: 13,
+    fireRate: 0.42,
+    projectileSpeed: 36,
+    pellets: 4,
+    spread: 0.14,
+    color: '#fb923c',
+    cost: { scrap: 12, battery: 5, tech: 1 },
+  },
+  railgun: {
+    id: 'railgun',
+    name: 'Arc Railgun',
+    description: 'High-velocity piercing bolt engineered for heavy bosses.',
+    damage: 54,
+    fireRate: 0.52,
+    projectileSpeed: 64,
+    pellets: 1,
+    spread: 0.005,
+    color: '#a855f7',
+    cost: { scrap: 18, battery: 8, tech: 3 },
+  },
+};
+
+export const ZONE_INFOS: Record<ZoneId, ZoneInfo> = {
+  kitchen: {
+    id: 'kitchen',
+    name: 'Giant Kitchen Counter',
+    subtitle: 'Towering toaster, ceramic mug, and glowing stove hazards',
+    spawnPos: [0, 0.05, 10],
+  },
+  garage: {
+    id: 'garage',
+    name: 'Garage Workbench',
+    subtitle: 'Enormous red toolbox, paint cans, and heavy loader territory',
+    spawnPos: [48, 0.05, 4],
+  },
+  garden: {
+    id: 'garden',
+    name: 'Backyard Garden Patio',
+    subtitle: 'Giant flowerpots, watering can, and towering grass blades',
+    spawnPos: [-48, 0.05, 4],
+  },
+  underground: {
+    id: 'underground',
+    name: 'Hidden Pipe Network',
+    subtitle: 'Secret subterranean plumbing beneath the sink and patio drains',
+    spawnPos: [0, -16, 8],
+  },
+};

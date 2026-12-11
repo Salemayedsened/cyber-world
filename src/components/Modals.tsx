@@ -1,117 +1,49 @@
-import { ArrowRight, Play, RotateCcw, Home } from 'lucide-react';
+import { Home, Play, RotateCcw, Trophy } from 'lucide-react';
 import { HudSnapshot } from '../game/types';
-
-interface WaveClearModalProps {
-  hud: HudSnapshot;
-  onNextWave: () => void;
-}
-
-export function WaveClearModal({ hud, onNextWave }: WaveClearModalProps) {
-  const noHitBonus = hud.waveDamageTaken === 0;
-
-  return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#060913]/70 backdrop-blur-sm p-6">
-      <div className="w-full max-w-md bg-[#0D1426]/95 border border-cyan-500/40 rounded-xl shadow-2xl p-7">
-        <div className="text-xs font-medium text-cyan-300 mb-1">
-          Wave {hud.wave} Complete · {hud.sectorName}
-        </div>
-        <h2 className="font-display text-3xl font-bold text-white">
-          Sector Cleared
-        </h2>
-
-        <div className="mt-6 grid grid-cols-2 gap-4 py-4 border-y border-slate-800 text-sm">
-          <div>
-            <div className="text-slate-400">Enemies Defeated</div>
-            <div className="font-mono-num text-xl font-bold text-white mt-0.5">
-              {hud.waveKills}
-            </div>
-          </div>
-          <div>
-            <div className="text-slate-400">Current Score</div>
-            <div className="font-mono-num text-xl font-bold text-cyan-300 mt-0.5">
-              {hud.score.toLocaleString()}
-            </div>
-          </div>
-          <div>
-            <div className="text-slate-400">Hull Restored</div>
-            <div className="font-mono-num text-base font-semibold text-emerald-400 mt-0.5">
-              +20 HP
-            </div>
-          </div>
-          <div>
-            <div className="text-slate-400">No-Hit Bonus</div>
-            <div
-              className={`font-mono-num text-base font-semibold mt-0.5 ${
-                noHitBonus ? 'text-amber-300' : 'text-slate-500'
-              }`}
-            >
-              {noHitBonus ? '+300' : '0'}
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-6 flex flex-col gap-3">
-          <button
-            type="button"
-            onClick={onNextWave}
-            className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg bg-cyan-400 text-slate-950 font-display font-bold text-base hover:bg-cyan-300 active:scale-[0.99] transition-all cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
-          >
-            <span>Next Wave</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
-          <div className="text-center text-xs text-slate-400">
-            Press <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-slate-200">Enter</kbd> or{' '}
-            <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-slate-200">Space</kbd> to continue
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 interface PauseModalProps {
   onResume: () => void;
-  onRestart: () => void;
+  onResetProgress: () => void;
   onTitleMenu: () => void;
 }
 
 export function PauseModal({
   onResume,
-  onRestart,
+  onResetProgress,
   onTitleMenu,
 }: PauseModalProps) {
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#060913]/75 backdrop-blur-sm p-6">
-      <div className="w-full max-w-sm bg-[#0D1426]/95 border border-slate-700 rounded-xl shadow-2xl p-7">
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#060a14]/80 p-6">
+      <div className="w-full max-w-sm bg-[#0c1324] border border-slate-700 rounded-xl shadow-2xl p-7">
         <h2 className="font-display text-2xl font-bold text-white">Paused</h2>
         <p className="mt-1 text-sm text-slate-400">
-          Press Esc or P to resume combat.
+          Progress, resources, and upgrades are saved automatically.
         </p>
 
         <div className="mt-6 flex flex-col gap-3">
           <button
             type="button"
             onClick={onResume}
-            className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-cyan-400 text-slate-950 font-display font-bold text-base hover:bg-cyan-300 transition-colors cursor-pointer whitespace-nowrap"
+            className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-cyan-400 text-slate-950 font-display font-bold text-base hover:bg-cyan-300 transition-colors cursor-pointer"
           >
             <Play className="w-4 h-4 fill-slate-950" />
             <span>Resume</span>
           </button>
           <button
             type="button"
-            onClick={onRestart}
-            className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-100 font-medium text-sm hover:bg-slate-700 transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <RotateCcw className="w-4 h-4" />
-            <span>Restart Run</span>
-          </button>
-          <button
-            type="button"
             onClick={onTitleMenu}
-            className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-transparent border border-slate-800 text-slate-300 font-medium text-sm hover:bg-slate-900 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+            className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-100 font-medium text-sm hover:bg-slate-700 transition-colors cursor-pointer"
           >
             <Home className="w-4 h-4" />
             <span>Title Menu</span>
+          </button>
+          <button
+            type="button"
+            onClick={onResetProgress}
+            className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-transparent border border-rose-500/40 text-rose-300 font-medium text-sm hover:bg-rose-950/50 transition-colors cursor-pointer"
+          >
+            <RotateCcw className="w-4 h-4" />
+            <span>Reset Save Data</span>
           </button>
         </div>
       </div>
@@ -121,50 +53,46 @@ export function PauseModal({
 
 interface GameOverModalProps {
   hud: HudSnapshot;
-  isNewHighScore: boolean;
-  onRetry: () => void;
+  onRespawn: () => void;
   onTitleMenu: () => void;
 }
 
 export function GameOverModal({
   hud,
-  isNewHighScore,
-  onRetry,
+  onRespawn,
   onTitleMenu,
 }: GameOverModalProps) {
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-[#060913]/80 backdrop-blur-sm p-6">
-      <div className="w-full max-w-md bg-[#0D1426]/95 border border-rose-500/40 rounded-xl shadow-2xl p-7">
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#060a14]/85 p-6">
+      <div className="w-full max-w-md bg-[#0c1324] border border-rose-500/50 rounded-xl shadow-2xl p-7">
         <div className="text-xs font-medium text-rose-400 mb-1">
-          {isNewHighScore ? 'New High Score Achieved' : 'Run Ended'}
+          Chassis Offline · {hud.zoneName}
         </div>
         <h2 className="font-display text-3xl font-bold text-white">
-          Game Over
+          System Disabled
         </h2>
+        <p className="mt-2 text-sm text-slate-300">
+          Your collected scrap, batteries, tech cores, and upgrades remain
+          intact. Rebuild at the nearest safe point.
+        </p>
 
-        <div className="mt-6 grid grid-cols-2 gap-4 py-4 border-y border-slate-800 text-sm">
+        <div className="mt-5 grid grid-cols-3 gap-3 py-4 border-y border-slate-800 text-xs font-mono-num">
           <div>
-            <div className="text-slate-400">Final Score</div>
-            <div className="font-mono-num text-2xl font-bold text-white mt-0.5">
-              {hud.score.toLocaleString()}
+            <div className="text-slate-400 font-sans">Enemies</div>
+            <div className="text-lg font-bold text-white mt-0.5">
+              {hud.enemiesDefeated}
             </div>
           </div>
           <div>
-            <div className="text-slate-400">High Score</div>
-            <div className="font-mono-num text-2xl font-bold text-cyan-300 mt-0.5">
-              {hud.highScore.toLocaleString()}
+            <div className="text-slate-400 font-sans">Bosses</div>
+            <div className="text-lg font-bold text-amber-300 mt-0.5">
+              {hud.defeatedBosses.length}/4
             </div>
           </div>
           <div>
-            <div className="text-slate-400">Wave Reached</div>
-            <div className="font-mono-num text-base font-semibold text-slate-200 mt-0.5">
-              Wave {hud.wave}
-            </div>
-          </div>
-          <div>
-            <div className="text-slate-400">Total Kills</div>
-            <div className="font-mono-num text-base font-semibold text-slate-200 mt-0.5">
-              {hud.totalKills}
+            <div className="text-slate-400 font-sans">Secrets</div>
+            <div className="text-lg font-bold text-cyan-300 mt-0.5">
+              {hud.secretsFound.length}/{hud.totalSecrets}
             </div>
           </div>
         </div>
@@ -172,24 +100,91 @@ export function GameOverModal({
         <div className="mt-6 flex flex-col gap-3">
           <button
             type="button"
-            onClick={onRetry}
-            className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg bg-cyan-400 text-slate-950 font-display font-bold text-base hover:bg-cyan-300 active:scale-[0.99] transition-all cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+            onClick={onRespawn}
+            className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg bg-cyan-400 text-slate-950 font-display font-bold text-base hover:bg-cyan-300 transition-colors cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" />
-            <span>Retry</span>
+            <span>Rebuild &amp; Continue</span>
           </button>
           <button
             type="button"
             onClick={onTitleMenu}
-            className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 font-medium text-sm hover:bg-slate-800 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+            className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 font-medium text-sm hover:bg-slate-800 transition-colors cursor-pointer"
           >
             <Home className="w-4 h-4" />
             <span>Title Menu</span>
           </button>
-          <div className="text-center text-xs text-slate-400">
-            Press <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-slate-200">R</kbd> or{' '}
-            <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-slate-200">Enter</kbd> to retry instantly
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface VictoryModalProps {
+  hud: HudSnapshot;
+  onKeepExploring: () => void;
+  onTitleMenu: () => void;
+}
+
+export function VictoryModal({
+  hud,
+  onKeepExploring,
+  onTitleMenu,
+}: VictoryModalProps) {
+  return (
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#060a14]/85 p-6">
+      <div className="w-full max-w-md bg-[#0c1324] border border-emerald-400/50 rounded-xl shadow-2xl p-7">
+        <div className="inline-flex items-center gap-2 text-xs font-semibold text-emerald-300 mb-2">
+          <Trophy className="w-4 h-4" />
+          <span>Campaign Complete</span>
+        </div>
+        <h2 className="font-display text-3xl font-bold text-white">
+          Cyber World Secured
+        </h2>
+        <p className="mt-2 text-sm text-slate-300">
+          You conquered the Kitchen, Garage, and Backyard Garden! Continue
+          exploring to uncover all 5 secret vaults and defeat the Underground
+          Matriarch.
+        </p>
+
+        <div className="mt-5 grid grid-cols-3 gap-3 py-4 border-y border-slate-800 text-xs font-mono-num">
+          <div>
+            <div className="text-slate-400 font-sans">Bosses</div>
+            <div className="text-lg font-bold text-amber-300 mt-0.5">
+              {hud.defeatedBosses.length}/4
+            </div>
           </div>
+          <div>
+            <div className="text-slate-400 font-sans">Secrets</div>
+            <div className="text-lg font-bold text-cyan-300 mt-0.5">
+              {hud.secretsFound.length}/{hud.totalSecrets}
+            </div>
+          </div>
+          <div>
+            <div className="text-slate-400 font-sans">Defeated</div>
+            <div className="text-lg font-bold text-white mt-0.5">
+              {hud.enemiesDefeated}
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-6 flex flex-col gap-3">
+          <button
+            type="button"
+            onClick={onKeepExploring}
+            className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg bg-cyan-400 text-slate-950 font-display font-bold text-base hover:bg-cyan-300 transition-colors cursor-pointer"
+          >
+            <Play className="w-4 h-4 fill-slate-950" />
+            <span>Keep Exploring World</span>
+          </button>
+          <button
+            type="button"
+            onClick={onTitleMenu}
+            className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 font-medium text-sm hover:bg-slate-800 transition-colors cursor-pointer"
+          >
+            <Home className="w-4 h-4" />
+            <span>Title Menu</span>
+          </button>
         </div>
       </div>
     </div>

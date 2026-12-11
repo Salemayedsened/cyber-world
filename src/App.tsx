@@ -8,196 +8,63 @@ import { HudOverlay } from './components/HudOverlay';
 import {
   GameOverModal,
   PauseModal,
-  WaveClearModal,
+  VictoryModal,
 } from './components/Modals';
 import { TitleScreen } from './components/TitleScreen';
-import { soundEngine } from './game/audio';
-import { GameEngine } from './game/engine';
-import { computeViewportTransform, renderGame } from './game/renderer';
-import { GameState, HudSnapshot, InputState } from './game/types';
-
-function createInitialInput(): InputState {
-  return {
-    left: false,
-    right: false,
-    up: false,
-    down: false,
-    jumpPressed: false,
-    jumpHeld: false,
-    dashPressed: false,
-    shootHeld: false,
-    shootPressed: false,
-    shockwavePressed: false,
-    mouseActive: false,
-    mouseWorldX: 640,
-    mouseWorldY: 360,
-  };
-}
+import { UpgradeModal } from './components/UpgradeModal';
+import { cyberAudio } from './game/audio';
+import { CyberWorldEngine } from './game/engine';
+import {
+  GameScreenState,
+  HudSnapshot,
+  RobotChassisId,
+  UpgradeLevels,
+  WeaponId,
+  ZoneId,
+} from './game/types';
 
 export default function App() {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const engineRef = useRef<GameEngine | null>(null);
-  const inputRef = useRef<InputState>(createInitialInput());
-  const runStartBestRef = useRef<number>(0);
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const engineRef = useRef<CyberWorldEngine | null>(null);
 
-  if (!engineRef.current) {
-    engineRef.current = new GameEngine();
-  }
+  const [screenState, setScreenState] = useState<GameScreenState>('TITLE');
+  const [hud, setHud] = useState<HudSnapshot | null>(null);
+  const [hasSave, setHasSave] = useState(false);
+  const [muted, setMuted] = useState(() => cyberAudio.isMuted());
 
-  const [gameState, setGameState] = useState<GameState>('TITLE_MENU');
-  const [muted, setMuted] = useState<boolean>(() => soundEngine.isMuted());
-  const [hud, setHud] = useState<HudSnapshot>(() =>
-    engineRef.current!.getHudSnapshot()
-  );
-
-  const syncHudNow = useCallback(() => {
-    const eng = engineRef.current;
-    if (!eng) return;
-    setHud(eng.getHudSnapshot());
-    setGameState(eng.gameState);
-  }, []);
-
-  const clearHeldInputs = useCallback(() => {
-    const inp = inputRef.current;
-    inp.left = false;
-    inp.right = false;
-    inp.up = false;
-    inp.down = false;
-    inp.jumpPressed = false;
-    inp.jumpHeld = false;
-    inp.dashPressed = false;
-    inp.shootHeld = false;
-    inp.shootPressed = false;
-    inp.shockwavePressed = false;
-  }, []);
-
-  const handleStartPlay = useCallback(() => {
-    const eng = engineRef.current;
-    if (!eng) return;
-    runStartBestRef.current = eng.highScore;
-    clearHeldInputs();
-    eng.startNewGame();
-    syncHudNow();
-  }, [clearHeldInputs, syncHudNow]);
-
-  const handleNextWave = useCallback(() => {
-    const eng = engineRef.current;
-    if (!eng) return;
-    clearHeldInputs();
-    eng.startNextWave();
-    syncHudNow();
-  }, [clearHeldInputs, syncHudNow]);
-
-  const handleTogglePause = useCallback(() => {
-    const eng = engineRef.current;
-    if (!eng) return;
-    if (eng.gameState === 'PLAYING') {
-      clearHeldInputs();
-      eng.setState('PAUSED');
-      syncHudNow();
-    } else if (eng.gameState === 'PAUSED') {
-      clearHeldInputs();
-      eng.setState('PLAYING');
-      syncHudNow();
-    }
-  }, [clearHeldInputs, syncHudNow]);
-
-  const handleReturnTitle = useCallback(() => {
-    const eng = engineRef.current;
-    if (!eng) return;
-    clearHeldInputs();
-    eng.setState('TITLE_MENU');
-    syncHudNow();
-  }, [clearHeldInputs, syncHudNow]);
-
-  const handleToggleMute = useCallback(() => {
-    soundEngine.unlock();
-    const nextMuted = soundEngine.toggleMute();
-    setMuted(nextMuted);
-  }, []);
-
-  // Main animation & simulation loop
   useEffect(() => {
-    const canvas = canvasRef.current;
-    const eng = engineRef.current;
-    if (!canvas || !eng) return;
+    const container = mountRef.current;
+    if (!container) return;
 
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    const engine = new CyberWorldEngine(
+      container,
+      (snapshot) => setHud(snapshot),
+      (nextState) => setScreenState(nextState)
+    );
+    engineRef.current = engine;
+    setHasSave(engine.hasSavedProgress());
 
-    const handleStateSync = (nextState: GameState) => {
-      setGameState(nextState);
-      setHud(eng.getHudSnapshot());
+    const onResize = () => engine.handleResize();
+    window.addEventListener('resize', onResize);
+
+    const onPointerLockChange = () => {
+      const locked =
+        document.pointerLockElement === engine.getDomElement();
+      engine.setPointerLocked(locked);
     };
-    (eng as unknown as { onStateChange?: (s: GameState) => void }).onStateChange =
-      handleStateSync;
+    document.addEventListener('pointerlockchange', onPointerLockChange);
 
-    let viewW = window.innerWidth;
-    let viewH = window.innerHeight;
-
-    const handleResize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      viewW = window.innerWidth;
-      viewH = window.innerHeight;
-      canvas.width = Math.floor(viewW * dpr);
-      canvas.height = Math.floor(viewH * dpr);
-      canvas.style.width = `${viewW}px`;
-      canvas.style.height = `${viewH}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-
-    handleResize();
-    window.addEventListener('resize', handleResize);
-
-    let rafId = 0;
-    let lastTime = performance.now();
-    let hudAccumulator = 0;
-
-    const frame = (now: number) => {
-      const dt = (now - lastTime) / 1000;
-      lastTime = now;
-
-      const inp = inputRef.current;
-      eng.update(dt, inp);
-
-      // Clear edge-triggered inputs after consumption
-      inp.jumpPressed = false;
-      inp.dashPressed = false;
-      inp.shootPressed = false;
-      inp.shockwavePressed = false;
-
-      renderGame(ctx, eng, inp, viewW, viewH);
-
-      hudAccumulator += dt;
-      if (hudAccumulator >= 0.05) {
-        hudAccumulator = 0;
-        if (eng.gameState === 'PLAYING') {
-          setHud(eng.getHudSnapshot());
-        }
-      }
-
-      rafId = requestAnimationFrame(frame);
-    };
-
-    rafId = requestAnimationFrame(frame);
-
-    return () => {
-      cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', handleResize);
-    };
-  }, []);
-
-  // Keyboard & Mouse bindings
-  useEffect(() => {
-    const eng = engineRef.current;
-    if (!eng) return;
-
-    const updateMouseWorld = (clientX: number, clientY: number) => {
-      const vt = computeViewportTransform(window.innerWidth, window.innerHeight);
-      inputRef.current.mouseWorldX = (clientX - vt.offsetX) / vt.scale;
-      inputRef.current.mouseWorldY = (clientY - vt.offsetY) / vt.scale;
-      inputRef.current.mouseActive = true;
-      eng.lastMouseMoveTime = eng.worldTime;
+    const clearHeld = () => {
+      const inp = engine.input;
+      inp.forward = false;
+      inp.backward = false;
+      inp.left = false;
+      inp.right = false;
+      inp.shootHeld = false;
+      inp.camLeft = false;
+      inp.camRight = false;
+      inp.camUp = false;
+      inp.camDown = false;
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -205,6 +72,7 @@ export default function App() {
 
       if (
         code === 'Space' ||
+        code === 'Tab' ||
         code === 'ArrowUp' ||
         code === 'ArrowDown' ||
         code === 'ArrowLeft' ||
@@ -213,184 +81,265 @@ export default function App() {
         e.preventDefault();
       }
 
-      // Overlay state shortcuts
-      if (eng.gameState === 'TITLE_MENU') {
+      if (engine.screenState === 'TITLE') {
         if (!e.repeat && (code === 'Enter' || code === 'Space')) {
-          handleStartPlay();
+          engine.startGame(false);
         }
         return;
       }
 
-      if (eng.gameState === 'WAVE_CLEAR') {
-        if (!e.repeat && (code === 'Enter' || code === 'Space')) {
-          handleNextWave();
-        }
-        return;
-      }
-
-      if (eng.gameState === 'GAME_OVER') {
-        if (!e.repeat && (code === 'KeyR' || code === 'Enter' || code === 'Space')) {
-          handleStartPlay();
+      if (!e.repeat && (code === 'Tab' || code === 'KeyU')) {
+        if (engine.screenState === 'PLAYING') {
+          clearHeld();
+          engine.setScreenState('WORKSHOP');
+        } else if (engine.screenState === 'WORKSHOP') {
+          engine.setScreenState('PLAYING');
         }
         return;
       }
 
       if (!e.repeat && (code === 'Escape' || code === 'KeyP')) {
-        handleTogglePause();
+        if (engine.screenState === 'PLAYING') {
+          clearHeld();
+          engine.setScreenState('PAUSED');
+        } else if (
+          engine.screenState === 'PAUSED' ||
+          engine.screenState === 'WORKSHOP'
+        ) {
+          engine.setScreenState('PLAYING');
+        }
         return;
       }
 
-      if (eng.gameState !== 'PLAYING') return;
+      if (engine.screenState !== 'PLAYING') return;
 
-      soundEngine.unlock();
-      const inp = inputRef.current;
+      cyberAudio.unlock();
+      const inp = engine.input;
 
-      if (code === 'KeyA' || code === 'ArrowLeft') inp.left = true;
-      if (code === 'KeyD' || code === 'ArrowRight') inp.right = true;
-      if (code === 'KeyW' || code === 'ArrowUp') {
-        inp.up = true;
-        if (!e.repeat) inp.jumpPressed = true;
-        inp.jumpHeld = true;
-      }
-      if (code === 'KeyS' || code === 'ArrowDown') inp.down = true;
+      if (code === 'KeyW') inp.forward = true;
+      if (code === 'KeyS') inp.backward = true;
+      if (code === 'KeyA') inp.left = true;
+      if (code === 'KeyD') inp.right = true;
+      if (code === 'ArrowLeft') inp.camLeft = true;
+      if (code === 'ArrowRight') inp.camRight = true;
+      if (code === 'ArrowUp') inp.camUp = true;
+      if (code === 'ArrowDown') inp.camDown = true;
 
-      if (code === 'Space') {
-        if (!e.repeat) inp.jumpPressed = true;
-        inp.jumpHeld = true;
-      }
-
-      if (
-        !e.repeat &&
-        (code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyL')
-      ) {
+      if (!e.repeat && code === 'Space') inp.jumpPressed = true;
+      if (!e.repeat && (code === 'ShiftLeft' || code === 'ShiftRight')) {
         inp.dashPressed = true;
       }
+      if (!e.repeat && code === 'KeyQ') inp.empPressed = true;
+      if (!e.repeat && code === 'KeyE') inp.interactPressed = true;
 
-      if (code === 'KeyJ') {
-        inp.mouseActive = false;
+      if (code === 'KeyF') {
         if (!e.repeat) inp.shootPressed = true;
         inp.shootHeld = true;
-      }
-
-      if (!e.repeat && (code === 'KeyK' || code === 'KeyE')) {
-        inp.shockwavePressed = true;
       }
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
       const code = e.code;
-      const inp = inputRef.current;
+      const inp = engine.input;
+      if (code === 'KeyW') inp.forward = false;
+      if (code === 'KeyS') inp.backward = false;
+      if (code === 'KeyA') inp.left = false;
+      if (code === 'KeyD') inp.right = false;
+      if (code === 'ArrowLeft') inp.camLeft = false;
+      if (code === 'ArrowRight') inp.camRight = false;
+      if (code === 'ArrowUp') inp.camUp = false;
+      if (code === 'ArrowDown') inp.camDown = false;
+      if (code === 'KeyF') inp.shootHeld = false;
+    };
 
-      if (code === 'KeyA' || code === 'ArrowLeft') inp.left = false;
-      if (code === 'KeyD' || code === 'ArrowRight') inp.right = false;
-      if (code === 'KeyW' || code === 'ArrowUp') {
-        inp.up = false;
-        inp.jumpHeld = false;
+    const canvasEl = engine.getDomElement();
+    const onMouseDown = (e: MouseEvent) => {
+      if (engine.screenState !== 'PLAYING') return;
+      cyberAudio.unlock();
+      if (
+        document.pointerLockElement !== canvasEl &&
+        typeof canvasEl.requestPointerLock === 'function'
+      ) {
+        try {
+          const maybePromise = canvasEl.requestPointerLock() as unknown as Promise<void> | undefined;
+          if (maybePromise && typeof maybePromise.catch === 'function') {
+            maybePromise.catch(() => {});
+          }
+        } catch {
+          // Ignore pointer lock rejection in restricted iframes
+        }
       }
-      if (code === 'KeyS' || code === 'ArrowDown') inp.down = false;
-      if (code === 'Space') inp.jumpHeld = false;
-      if (code === 'KeyJ') inp.shootHeld = false;
+      if (e.button === 0) {
+        engine.input.shootPressed = true;
+        engine.input.shootHeld = true;
+      } else if (e.button === 2) {
+        engine.input.empPressed = true;
+      }
     };
 
     const onMouseUp = (e: MouseEvent) => {
       if (e.button === 0) {
-        inputRef.current.shootHeld = false;
+        engine.input.shootHeld = false;
       }
     };
 
-    const onBlur = () => {
-      clearHeldInputs();
+    const onMouseMove = (e: MouseEvent) => {
+      if (engine.screenState !== 'PLAYING') return;
+      if (document.pointerLockElement === canvasEl || e.buttons !== 0) {
+        engine.rotateCameraByMouse(e.movementX, e.movementY);
+      }
     };
+
+    const onContextMenu = (e: MouseEvent) => e.preventDefault();
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('mouseup', onMouseUp);
-    window.addEventListener('blur', onBlur);
-
-    const canvas = canvasRef.current;
-    const onCanvasMouseMove = (e: MouseEvent) => {
-      if (eng.gameState === 'PLAYING') {
-        updateMouseWorld(e.clientX, e.clientY);
-      }
-    };
-    const onCanvasMouseDown = (e: MouseEvent) => {
-      if (eng.gameState !== 'PLAYING') return;
-      soundEngine.unlock();
-      updateMouseWorld(e.clientX, e.clientY);
-      if (e.button === 0) {
-        inputRef.current.shootPressed = true;
-        inputRef.current.shootHeld = true;
-      } else if (e.button === 2) {
-        inputRef.current.dashPressed = true;
-      }
-    };
-    const onCanvasContextMenu = (e: MouseEvent) => {
-      e.preventDefault();
-    };
-
-    canvas?.addEventListener('mousemove', onCanvasMouseMove);
-    canvas?.addEventListener('mousedown', onCanvasMouseDown);
-    canvas?.addEventListener('contextmenu', onCanvasContextMenu);
+    window.addEventListener('blur', clearHeld);
+    canvasEl.addEventListener('mousedown', onMouseDown);
+    canvasEl.addEventListener('mousemove', onMouseMove);
+    canvasEl.addEventListener('contextmenu', onContextMenu);
 
     return () => {
+      window.removeEventListener('resize', onResize);
+      document.removeEventListener('pointerlockchange', onPointerLockChange);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('mouseup', onMouseUp);
-      window.removeEventListener('blur', onBlur);
-      canvas?.removeEventListener('mousemove', onCanvasMouseMove);
-      canvas?.removeEventListener('mousedown', onCanvasMouseDown);
-      canvas?.removeEventListener('contextmenu', onCanvasContextMenu);
+      window.removeEventListener('blur', clearHeld);
+      canvasEl.removeEventListener('mousedown', onMouseDown);
+      canvasEl.removeEventListener('mousemove', onMouseMove);
+      canvasEl.removeEventListener('contextmenu', onContextMenu);
+      engine.dispose();
+      engineRef.current = null;
     };
-  }, [clearHeldInputs, handleNextWave, handleStartPlay, handleTogglePause]);
+  }, []);
 
-  const isNewHighScore =
-    hud.score > 0 && hud.score > runStartBestRef.current && hud.score === hud.highScore;
+  const handleContinue = useCallback(() => {
+    engineRef.current?.startGame(false);
+  }, []);
+
+  const handleNewGame = useCallback(() => {
+    engineRef.current?.startGame(true);
+    setHasSave(false);
+  }, []);
+
+  const handleToggleMute = useCallback(() => {
+    cyberAudio.unlock();
+    setMuted(cyberAudio.toggleMute());
+  }, []);
+
+  const handleOpenWorkshop = useCallback(() => {
+    engineRef.current?.setScreenState('WORKSHOP');
+  }, []);
+
+  const handleCloseWorkshop = useCallback(() => {
+    engineRef.current?.setScreenState('PLAYING');
+  }, []);
+
+  const handlePause = useCallback(() => {
+    engineRef.current?.setScreenState('PAUSED');
+  }, []);
+
+  const handleResume = useCallback(() => {
+    engineRef.current?.setScreenState('PLAYING');
+  }, []);
+
+  const handleTitleMenu = useCallback(() => {
+    if (engineRef.current) {
+      setHasSave(engineRef.current.hasSavedProgress());
+      engineRef.current.setScreenState('TITLE');
+    }
+  }, []);
+
+  const handleResetProgress = useCallback(() => {
+    if (engineRef.current) {
+      engineRef.current.resetAllProgress();
+      setHasSave(false);
+      engineRef.current.setScreenState('PLAYING');
+    }
+  }, []);
+
+  const handleRespawn = useCallback(() => {
+    if (engineRef.current && hud) {
+      engineRef.current.respawnPlayerAtZone(hud.zone);
+      engineRef.current.setScreenState('PLAYING');
+    }
+  }, [hud]);
+
+  const handleCraftWeapon = useCallback((id: WeaponId) => {
+    engineRef.current?.craftOrEquipWeapon(id);
+  }, []);
+
+  const handleSwitchChassis = useCallback((id: RobotChassisId) => {
+    engineRef.current?.unlockOrSwitchChassis(id);
+  }, []);
+
+  const handleBuyUpgrade = useCallback((key: keyof UpgradeLevels) => {
+    engineRef.current?.buyUpgrade(key);
+  }, []);
+
+  const handleFastTravel = useCallback((zone: ZoneId) => {
+    engineRef.current?.fastTravel(zone);
+  }, []);
 
   return (
-    <main className="relative w-screen h-screen overflow-hidden bg-[#060913]">
-      <canvas
-        ref={canvasRef}
-        className={`block w-full h-full ${
-          gameState === 'PLAYING' ? 'cursor-crosshair' : 'cursor-default'
-        }`}
-      />
+    <main className="relative w-screen h-screen overflow-hidden bg-[#080d18]">
+      {/* Dedicated WebGL Mount Container */}
+      <div ref={mountRef} className="w-full h-full" />
 
-      {gameState === 'TITLE_MENU' && (
+      {screenState === 'TITLE' && (
         <TitleScreen
-          highScore={hud.highScore}
+          hasSave={hasSave}
           muted={muted}
-          onPlay={handleStartPlay}
+          onContinue={handleContinue}
+          onNewGame={handleNewGame}
           onToggleMute={handleToggleMute}
         />
       )}
 
-      {gameState !== 'TITLE_MENU' && (
+      {screenState !== 'TITLE' && hud && (
         <HudOverlay
           hud={hud}
           muted={muted}
           onToggleMute={handleToggleMute}
-          onPause={handleTogglePause}
+          onOpenWorkshop={handleOpenWorkshop}
+          onPause={handlePause}
         />
       )}
 
-      {gameState === 'PAUSED' && (
+      {screenState === 'WORKSHOP' && hud && (
+        <UpgradeModal
+          hud={hud}
+          onClose={handleCloseWorkshop}
+          onCraftWeapon={handleCraftWeapon}
+          onSwitchChassis={handleSwitchChassis}
+          onBuyUpgrade={handleBuyUpgrade}
+          onFastTravel={handleFastTravel}
+        />
+      )}
+
+      {screenState === 'PAUSED' && (
         <PauseModal
-          onResume={handleTogglePause}
-          onRestart={handleStartPlay}
-          onTitleMenu={handleReturnTitle}
+          onResume={handleResume}
+          onResetProgress={handleResetProgress}
+          onTitleMenu={handleTitleMenu}
         />
       )}
 
-      {gameState === 'WAVE_CLEAR' && (
-        <WaveClearModal hud={hud} onNextWave={handleNextWave} />
-      )}
-
-      {gameState === 'GAME_OVER' && (
+      {screenState === 'GAME_OVER' && hud && (
         <GameOverModal
           hud={hud}
-          isNewHighScore={isNewHighScore}
-          onRetry={handleStartPlay}
-          onTitleMenu={handleReturnTitle}
+          onRespawn={handleRespawn}
+          onTitleMenu={handleTitleMenu}
+        />
+      )}
+
+      {screenState === 'VICTORY' && hud && (
+        <VictoryModal
+          hud={hud}
+          onKeepExploring={handleResume}
+          onTitleMenu={handleTitleMenu}
         />
       )}
     </main>
